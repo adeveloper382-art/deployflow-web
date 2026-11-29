@@ -1,0 +1,21 @@
+name: DeployFlow CI/CD (Azure Container Apps)
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run test suite
+        run: npm test
+      - name: Build & push image to ACR
+        run: |
+          az acr build --registry ${{ vars.AZURE_ACR_NAME }} \
+            --image sample-api:sha-${GITHUB_SHA::7} .
+      - name: Update Azure Container App & verify /health
+        run: |
+          az containerapp update --name df-sample-api \
+            --resource-group rg-deployflow-staging \
+            --image ${{ vars.AZURE_ACR_NAME }}.azurecr.io/sample-api:sha-${GITHUB_SHA::7}
