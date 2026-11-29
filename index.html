@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="DeployFlow is a CI/CD management platform for connecting GitHub repositories, automating container builds, deploying to Azure Container Apps, and monitoring release health."
+    />
+    <title>DeployFlow — Calm CI/CD for GitHub &amp; Azure Container Apps</title>
+    <script>
+      try {
+        var storedScheme = localStorage.getItem('color-scheme');
+        if (storedScheme === 'light' || storedScheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').setAttribute('content', storedScheme);
+        }
+      } catch (err) {
+        /* Ignore blocked storage */
+      }
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="#top" class="brand" aria-label="DeployFlow home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 6a9 9 0 0 0-9 9V3" />
+              <circle cx="18" cy="6" r="3" />
+              <circle cx="6" cy="18" r="3" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong>DeployFlow</strong>
+            <small>CI/CD Control Plane</small>
+          </span>
+        </a>
+
+        <nav class="primary-nav" aria-label="Primary">
+          <ul id="primary-nav-list" class="nav-list">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#pipeline">Pipeline</a></li>
+            <li><a href="#architecture">Architecture</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="theme-toggle"
+            class="theme-pill-toggle"
+            data-theme="light"
+            aria-label="Switch to dark theme"
+            aria-pressed="false"
+          >
+            <span class="theme-pill-track" aria-hidden="true">
+              <span class="theme-pill-label theme-pill-label-dark">
+                <span>DARK</span>
+                <span>MODE</span>
+              </span>
+              <span class="theme-pill-label theme-pill-label-light">
+                <span>LIGHT</span>
+                <span>MODE</span>
+              </span>
+              <span class="theme-pill-knob">
+                <span class="theme-pill-glyph theme-pill-glyph-sun">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="theme-pill-icon">
+                    <circle cx="12" cy="12" r="4.5" />
+                    <path d="M12 2.75v2.25" />
+                    <path d="M12 19v2.25" />
+                    <path d="M5.46 5.46l1.59 1.59" />
+                    <path d="M16.95 16.95l1.59 1.59" />
+                    <path d="M2.75 12H5" />
+                    <path d="M19 12h2.25" />
+                    <path d="M5.46 18.54l1.59-1.59" />
+                    <path d="M16.95 7.05l1.59-1.59" />
+                  </svg>
+                </span>
+                <span class="theme-pill-glyph theme-pill-glyph-moon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="theme-pill-icon">
+                    <path d="M19.2 14.8A7.6 7.6 0 0 1 9.2 4.8a7.7 7.7 0 1 0 10 10Z" />
+                    <path d="M16.5 4.2v2.4M15.3 5.4h2.4" />
+                    <path d="M19.5 8.5v1.8M18.6 9.4h1.8" />
+                  </svg>
+                </span>
+              </span>
+            </span>
+          </button>
+
+          <a href="#get-started" class="btn btn-primary btn-sm header-cta">Quick Start</a>
+
+          <button
+            type="button"
+            id="mobile-menu-btn"
+            class="mobile-menu-btn"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-nav-panel"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16" />
+              <path d="M4 12h16" />
+              <path d="M4 17h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="mobile-nav-panel" class="mobile-nav-panel" hidden>
+        <nav aria-label="Mobile">
+          <ul class="mobile-nav-list">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#pipeline">Pipeline</a></li>
+            <li><a href="#architecture">Architecture</a></li>
+            <li><a href="#faq">FAQ</a></li>
+            <li><a href="#get-started" class="btn btn-primary">Quick Start</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>GitHub Actions to Azure Container Apps</span>
+            </p>
+            <h1 id="main-heading" tabindex="-1">
+              Ship containers from <code>git push</code> to Azure staging with calm confidence.
+            </h1>
+            <p class="hero-subtitle">
+              DeployFlow connects your GitHub repositories, automates Docker builds and tests via
+              GitHub Actions, pushes commit-tagged images to Azure Container Registry, and tracks
+              live revision health and rollbacks from one focused dashboard.
+            </p>
+            <div class="hero-actions">
+              <a href="#pipeline" class="btn btn-primary">Explore the 6-Stage Pipeline</a>
+              <a href="#get-started" class="btn btn-outline">View Quick Start</a>
+            </div>
+            <dl class="hero-metrics">
+              <div>
+                <dt>Pipeline Stages</dt>
+                <dd>6 Tracked</dd>
+              </div>
+              <div>
+                <dt>Image Tagging</dt>
+                <dd>Commit SHA</dd>
+              </div>
+              <div>
+                <dt>Recovery</dt>
+                <dd>1-Click Rollback</dd>
+              </div>
+            </dl>
+          </div>
+
+          <aside class="pipeline-card" aria-label="Interactive pipeline preview">
+            <div class="pipeline-card-head">
+              <div>
+                <p class="card-kicker">sample-api &middot; main</p>
+                <h2 class="card-title">Live Release Timeline</h2>
+              </div>
+              <span id="demo-status-badge" class="pill pill-success">Healthy &middot; 200 OK</span>
+            </div>
+
+            <div class="stage-list" role="group" aria-label="Deployment stages">
+              <button type="button" class="stage-chip is-selected" data-stage="SOURCE" aria-pressed="true">
+                <span class="stage-index">01</span>
+                <span class="stage-name">SOURCE</span>
+                <span class="stage-time">1s</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="TEST" aria-pressed="false">
+                <span class="stage-index">02</span>
+                <span class="stage-name">TEST</span>
+                <span class="stage-time">19s</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="BUILD" aria-pressed="false">
+                <span class="stage-index">03</span>
+                <span class="stage-name">BUILD</span>
+                <span class="stage-time">24s</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="PUSH_ACR" aria-pressed="false">
+                <span class="stage-index">04</span>
+                <span class="stage-name">PUSH ACR</span>
+                <span class="stage-time">8s</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="DEPLOY_ACA" aria-pressed="false">
+                <span class="stage-index">05</span>
+                <span class="stage-name">DEPLOY ACA</span>
+                <span class="stage-time">12s</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="HEALTH" aria-pressed="false">
+                <span class="stage-index">06</span>
+                <span class="stage-name">HEALTH</span>
+                <span class="stage-time">3s</span>
+              </button>
+            </div>
+
+            <div class="stage-inspector" aria-live="polite">
+              <div class="inspector-row">
+                <strong id="inspector-title">01 &middot; Source Verification</strong>
+                <code id="inspector-tag">sha-abcdef1</code>
+              </div>
+              <p id="inspector-desc">
+                Signed GitHub App webhook verifies commit SHA, branch protection, and workspace
+                callback credentials before queuing the workflow run.
+              </p>
+              <pre class="inspector-log" tabindex="0" role="region" aria-label="Stage execution log"><code id="inspector-log">[10:00:00] Verified GitHub signature (X-Hub-Signature-256)
+[10:00:01] Queued deployment dep-104 for student/sample-api@main</code></pre>
+            </div>
+
+            <div class="pipeline-card-foot">
+              <button type="button" id="simulate-btn" class="btn btn-outline btn-sm">
+                Simulate Pipeline Run
+              </button>
+              <span class="foot-note">Click any stage to inspect logs</span>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="container">
+          <div class="section-head reveal">
+            <p class="eyebrow-text">Capabilities</p>
+            <h2>Everything you need to ship with confidence</h2>
+            <p>
+              Purpose-built for teams and students deploying containerized services without drowning
+              in fragmented CI/CD dashboards.
+            </p>
+          </div>
+
+          <div class="card-grid four-up">
+            <article class="feature-card reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 6a9 9 0 0 0-9 9V3" />
+                  <circle cx="18" cy="6" r="3" />
+                  <circle cx="6" cy="18" r="3" />
+                </svg>
+              </span>
+              <h3>GitHub App Integration</h3>
+              <p>
+                Discover repositories, auto-detect <code>Dockerfile</code> and runtime ports, and
+                receive HMAC-verified push and workflow webhook events.
+              </p>
+            </article>
+
+            <article class="feature-card reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="14" rx="2" />
+                  <path d="M7 9l3 3-3 3" />
+                  <path d="M13 15h4" />
+                </svg>
+              </span>
+              <h3>Immutable ACR Builds</h3>
+              <p>
+                Run automated test suites on every push and publish immutable, commit-SHA tagged
+                images to Azure Container Registry.
+              </p>
+            </article>
+
+            <article class="feature-card reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <h3>Health-Gated Rollouts</h3>
+              <p>
+                Probe your service readiness endpoint (<code>/health</code>) before routing staging
+                traffic to the newly provisioned Azure Container Apps revision.
+              </p>
+            </article>
+
+            <article class="feature-card reveal">
+              <span class="icon-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+              </span>
+              <h3>Safe Revision Rollback</h3>
+              <p>
+                Keep the last verified healthy revision warm so any failed probe or bad release can
+                be rolled back cleanly in seconds.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="pipeline" class="section section-muted">
+        <div class="container pipeline-layout">
+          <div class="reveal">
+            <p class="eyebrow-text">Workflow</p>
+            <h2>From repo import to live HTTPS staging in three steps</h2>
+            <ol class="step-list">
+              <li>
+                <span class="step-num">1</span>
+                <div>
+                  <h3>Connect &amp; Import Repository</h3>
+                  <p>
+                    Link your GitHub App installation, pick a repository, and let DeployFlow inspect
+                    your Dockerfile, package manager, and health path.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num">2</span>
+                <div>
+                  <h3>Drop in Generated Workflow YAML</h3>
+                  <p>
+                    Copy the pre-configured GitHub Actions workflow and encrypted callback token into
+                    your repository so every stage reports back in real time.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <span class="step-num">3</span>
+                <div>
+                  <h3>Push &amp; Monitor Revisions</h3>
+                  <p>
+                    Push to <code>main</code> and watch source checks, test runs, ACR digests, Azure
+                    revision traffic splits, and build logs in one timeline.
+                  </p>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <figure class="code-figure reveal">
+            <figcaption id="workflow-yaml-caption" class="code-caption">
+              <span>.github/workflows/deployflow.yml</span>
+              <button type="button" id="copy-yaml-btn" class="btn btn-outline btn-xs">
+                Copy YAML
+              </button>
+            </figcaption>
+            <pre role="region" aria-labelledby="workflow-yaml-caption" tabindex="0"><code id="workflow-yaml-code">name: DeployFlow CI/CD (Azure Container Apps)
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run test suite
+        run: npm test
+      - name: Build &amp; push image to ACR
+        run: |
+          az acr build --registry ${{ vars.AZURE_ACR_NAME }} \
+            --image sample-api:sha-${GITHUB_SHA::7} .
+      - name: Update Azure Container App &amp; verify /health
+        run: |
+          az containerapp update --name df-sample-api \
+            --resource-group rg-deployflow-staging \
+            --image ${{ vars.AZURE_ACR_NAME }}.azurecr.io/sample-api:sha-${GITHUB_SHA::7}</code></pre>
+            <p id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
+          </figure>
+        </div>
+      </section>
+
+      <section id="architecture" class="section">
+        <div class="container">
+          <div class="section-head reveal">
+            <p class="eyebrow-text">System Design</p>
+            <h2>Built on a clean, verifiable stack</h2>
+            <p>
+              Security-hardened authentication, PostgreSQL telemetry persistence, and native Azure
+              container targets with zero vendor lock-in.
+            </p>
+          </div>
+
+          <div class="card-grid three-up">
+            <article class="arch-card reveal">
+              <p class="arch-tag">Control Plane</p>
+              <h3>React 19 + Express 5 + PostgreSQL</h3>
+              <p>
+                Rotating JWT sessions, Argon2id local credentials, GitHub &amp; Google OAuth
+                (PKCE), and Prisma-backed deployment history.
+              </p>
+            </article>
+            <article class="arch-card reveal">
+              <p class="arch-tag">CI Telemetry</p>
+              <h3>GitHub Actions + Signed Callbacks</h3>
+              <p>
+                Stage-by-stage progress callbacks, structured build logs, and commit-SHA digest
+                traceability without polling delays.
+              </p>
+            </article>
+            <article class="arch-card reveal">
+              <p class="arch-tag">Cloud Runtime</p>
+              <h3>Azure Container Registry &amp; Apps</h3>
+              <p>
+                Automated revision provisioning, ingress traffic routing, and readiness verification
+                running cleanly on Azure for Students.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="section section-muted">
+        <div class="container faq-wrap">
+          <div class="section-head reveal">
+            <p class="eyebrow-text">FAQ</p>
+            <h2>Common questions</h2>
+          </div>
+
+          <div class="faq-list reveal">
+            <details name="deployflow-faq" open>
+              <summary>How does DeployFlow authenticate my repositories?</summary>
+              <p>
+                DeployFlow connects via a scoped GitHub App installation and verifies incoming push
+                and workflow webhooks using HMAC SHA-256 signatures, while keeping OAuth tokens
+                encrypted at rest.
+              </p>
+            </details>
+            <details name="deployflow-faq">
+              <summary>What happens if a new container revision fails its health probe?</summary>
+              <p>
+                DeployFlow checks the configured readiness endpoint before promoting traffic. If the
+                probe fails, staging traffic stays on your last healthy revision and you can inspect
+                the stage logs immediately.
+              </p>
+            </details>
+            <details name="deployflow-faq">
+              <summary>Can I run the entire DeployFlow platform locally?</summary>
+              <p>
+                Yes. The repository ships with a <code>docker-compose.yml</code> defining the
+                PostgreSQL database, Express API, and Vite/Nginx web frontend for one-command local
+                startup.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="get-started" class="section">
+        <div class="container">
+          <div class="cta-banner reveal">
+            <div>
+              <p class="eyebrow-text">Ready to deploy</p>
+              <h2>Start the DeployFlow stack in seconds</h2>
+              <p>
+                Boot the local PostgreSQL, API, and dashboard containers with Docker Compose or
+                connect directly to your workspace.
+              </p>
+            </div>
+            <div class="cta-commands">
+              <pre role="region" aria-label="Docker Compose quick start command" tabindex="0"><code>docker compose up --build -d</code></pre>
+              <div class="cta-links">
+                <a href="http://localhost:5173" class="btn btn-primary" target="_blank" rel="noopener">
+                  Open Local Dashboard
+                </a>
+                <a href="#top" class="btn btn-outline">Back to Top</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p class="footer-brand">
+          <strong>DeployFlow</strong> &middot; CI/CD Management Platform for GitHub &amp; Azure
+          Container Apps
+        </p>
+        <ul class="footer-links">
+          <li><a href="#features">Features</a></li>
+          <li><a href="#pipeline">Pipeline</a></li>
+          <li><a href="#architecture">Architecture</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
