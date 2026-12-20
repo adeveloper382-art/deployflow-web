@@ -1,21 +1,266 @@
+# Managed by DeployFlow. Changes here are overwritten on the next deploy from DeployFlow.
 name: DeployFlow CI/CD (Azure Container Apps)
+
 on:
   push:
-    branches: [main]
+    branches:
+      - 'main'
+  workflow_dispatch:
+    inputs:
+      rollback_revision:
+        description: 'Optional existing Azure Container Apps revision name to restore'
+        required: false
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  DEPLOYFLOW_PROJECT_ID: '238e6808-2297-4965-b5dd-5f981e7db1b0'
+  DEPLOYFLOW_API_URL: ${{ secrets.DEPLOYFLOW_API_URL }}
+  DEPLOYFLOW_CALLBACK_TOKEN: ${{ secrets.DEPLOYFLOW_CALLBACK_TOKEN }}
+  APP_NAME: 'df-deployflow-web-zlqe'
+  IMAGE_NAME: 'deployflow-web-zlqe'
+  AZURE_RESOURCE_GROUP: 'rg-deployflow-staging'
+  AZURE_ACA_ENV: 'deployflow-aca-env'
+  AZURE_ACR_NAME: 'deployflow26'
+  CONTAINER_PORT: '8080'
+  HEALTH_PATH: '/health'
+  ROOT_DIR: '.'
 
 jobs:
-  build-and-deploy:
+  test:
+    name: Automated Tests
     runs-on: ubuntu-latest
+    if: ${{ !inputs.rollback_revision }}
+    defaults:
+      run:
+        working-directory: ${{ env.ROOT_DIR }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Run test suite
-        run: npm test
-      - name: Build & push image to ACR
+      - name: Checkout triggering commit
+        uses: actions/checkout@v4
+
+      - name: Report TEST stage running
+        if: ${{ env.DEPLOYFLOW_API_URL != '' && env.DEPLOYFLOW_CALLBACK_TOKEN != '' }}
         run: |
-          az acr build --registry ${{ vars.AZURE_ACR_NAME }} \
-            --image sample-api:sha-${GITHUB_SHA::7} .
-      - name: Update Azure Container App & verify /health
+          curl -fsS -X POST "${DEPLOYFLOW_API_URL}/api/v1/integrations/github-actions/events" \
+            -H "Authorization: Bearer ${DEPLOYFLOW_CALLBACK_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"eventId\":\"${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-test-start\",\"projectId\":\"${DEPLOYFLOW_PROJECT_ID}\",\"commitSha\":\"${GITHUB_SHA}\",\"branch\":\"${GITHUB_REF_NAME}\",\"workflowRunId\":${GITHUB_RUN_ID},\"workflowUrl\":\"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\",\"stage\":\"TEST\",\"stageStatus\":\"RUNNING\"}" || true
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
         run: |
-          az containerapp update --name df-sample-api \
-            --resource-group rg-deployflow-staging \
-            --image ${{ vars.AZURE_ACR_NAME }}.azurecr.io/sample-api:sha-${GITHUB_SHA::7}
+          corepack enable
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Run tests
+        run: |
+          HAS_TESTS=$(node -e "const s=(require('./package.json').scripts||{}).test||''; process.stdout.write(s && !/no test specified/.test(s) ? 'yes' : 'no')")
+          if [ "${HAS_TESTS}" = "yes" ]; then
+            npm test
+          else
+            echo "No test script in package.json; skipping tests."
+          fi
+
+      - name: Report TEST stage outcome
+        if: ${{ always() && env.DEPLOYFLOW_API_URL != '' && env.DEPLOYFLOW_CALLBACK_TOKEN != '' }}
+        run: |
+          STATUS="PASSED"
+          if [ "${{ job.status }}" != "success" ]; then STATUS="FAILED"; fi
+          curl -fsS -X POST "${DEPLOYFLOW_API_URL}/api/v1/integrations/github-actions/events" \
+            -H "Authorization: Bearer ${DEPLOYFLOW_CALLBACK_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"eventId\":\"${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-test-end\",\"projectId\":\"${DEPLOYFLOW_PROJECT_ID}\",\"commitSha\":\"${GITHUB_SHA}\",\"branch\":\"${GITHUB_REF_NAME}\",\"workflowRunId\":${GITHUB_RUN_ID},\"workflowUrl\":\"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\",\"stage\":\"TEST\",\"stageStatus\":\"${STATUS}\"}" || true
+
+  build_and_deploy:
+    name: Build Container & Deploy to Azure
+    runs-on: ubuntu-latest
+    needs: test
+    if: ${{ always() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && inputs.rollback_revision)) }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build & Push Docker image to ACR
+        if: ${{ !inputs.rollback_revision }}
+        id: acr
+        run: |
+          if [ ! -f "${ROOT_DIR}/Dockerfile" ]; then
+            if [ -n "" ]; then
+              echo "No Dockerfile found; using the DeployFlow docker Dockerfile."
+              echo "" | base64 -d > "${ROOT_DIR}/Dockerfile"
+            else
+              echo "::error::No Dockerfile found in ${ROOT_DIR}. Add one, or set the project runtime to node or static."
+              exit 1
+            fi
+          fi
+
+          SHORT_SHA="${GITHUB_SHA::7}"
+          IMAGE_REPO="${AZURE_ACR_NAME}.azurecr.io/${IMAGE_NAME}"
+          IMAGE_TAG="sha-${SHORT_SHA}"
+          FULL_IMAGE="${IMAGE_REPO}:${IMAGE_TAG}"
+
+          az acr login --name "${AZURE_ACR_NAME}"
+          docker build --build-arg GIT_SHA="${GITHUB_SHA}" -t "${FULL_IMAGE}" "${ROOT_DIR}"
+          docker push "${FULL_IMAGE}"
+          DIGEST=$(az acr repository show --name "${AZURE_ACR_NAME}" --image "${IMAGE_NAME}:${IMAGE_TAG}" --query digest -o tsv || echo "")
+
+          echo "image_repo=${IMAGE_REPO}" >> "$GITHUB_OUTPUT"
+          echo "image_tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "full_image=${FULL_IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "image_digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Revision, Verify Health & Auto-Rollback
+        id: deploy
+        env:
+          ROLLBACK_REVISION: ${{ inputs.rollback_revision }}
+          FULL_IMAGE: ${{ steps.acr.outputs.full_image }}
+        run: |
+          # One active revision at a time: works in express and regular Container Apps
+          # environments. A failed health check restores the previous image.
+          app_query() {
+            az containerapp show --name "${APP_NAME}" --resource-group "${AZURE_RESOURCE_GROUP}" \
+              --query "$1" -o tsv 2>/dev/null || echo ""
+          }
+          set_image() {
+            az containerapp update --name "${APP_NAME}" --resource-group "${AZURE_RESOURCE_GROUP}" \
+              --image "$1" --output none
+          }
+          PREV_IMAGE=$(app_query "properties.template.containers[0].image")
+
+          if [ -n "${ROLLBACK_REVISION}" ]; then
+            # Accepts an image reference, or a revision name whose image is restored.
+            case "${ROLLBACK_REVISION}" in
+              */*) TARGET_IMAGE="${ROLLBACK_REVISION}" ;;
+              *) TARGET_IMAGE=$(az containerapp revision show --name "${APP_NAME}" \
+                   --resource-group "${AZURE_RESOURCE_GROUP}" --revision "${ROLLBACK_REVISION}" \
+                   --query "properties.template.containers[0].image" -o tsv 2>/dev/null || echo "") ;;
+            esac
+            if [ -z "${TARGET_IMAGE}" ]; then
+              echo "::error::Could not find an image for ${ROLLBACK_REVISION}."
+              exit 1
+            fi
+            echo "Rolling back to ${TARGET_IMAGE}"
+            set_image "${TARGET_IMAGE}"
+            echo "status=ROLLED_BACK" >> "$GITHUB_OUTPUT"
+            echo "revision=$(app_query properties.latestRevisionName)" >> "$GITHUB_OUTPUT"
+            echo "app_url=https://$(app_query properties.configuration.ingress.fqdn)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Registry credentials so the Container App can pull the image.
+          az acr update --name "${AZURE_ACR_NAME}" --admin-enabled true >/dev/null
+          ACR_USER=$(az acr credential show --name "${AZURE_ACR_NAME}" --query username -o tsv)
+          ACR_PASS=$(az acr credential show --name "${AZURE_ACR_NAME}" --query "passwords[0].value" -o tsv)
+          echo "::add-mask::${ACR_PASS}"
+
+          SECRET_ARGS=()
+          ENV_ARGS=("GIT_SHA=${GITHUB_SHA}")
+
+          if [ -z "${PREV_IMAGE}" ]; then
+            CREATE_SECRETS=()
+            if [ ${#SECRET_ARGS[@]} -gt 0 ]; then CREATE_SECRETS=(--secrets "${SECRET_ARGS[@]}"); fi
+            az containerapp create \
+              --name "${APP_NAME}" \
+              --resource-group "${AZURE_RESOURCE_GROUP}" \
+              --environment "${AZURE_ACA_ENV}" \
+              --image "${FULL_IMAGE}" \
+              --registry-server "${AZURE_ACR_NAME}.azurecr.io" \
+              --registry-username "${ACR_USER}" \
+              --registry-password "${ACR_PASS}" \
+              --target-port "${CONTAINER_PORT}" \
+              --ingress external \
+              --min-replicas 0 \
+              --max-replicas 1 \
+              "${CREATE_SECRETS[@]}" \
+              --env-vars "${ENV_ARGS[@]}" \
+              --output none
+          else
+            az containerapp registry set \
+              --name "${APP_NAME}" \
+              --resource-group "${AZURE_RESOURCE_GROUP}" \
+              --server "${AZURE_ACR_NAME}.azurecr.io" \
+              --username "${ACR_USER}" \
+              --password "${ACR_PASS}" \
+              --output none
+            if [ ${#SECRET_ARGS[@]} -gt 0 ]; then
+              az containerapp secret set \
+                --name "${APP_NAME}" \
+                --resource-group "${AZURE_RESOURCE_GROUP}" \
+                --secrets "${SECRET_ARGS[@]}" \
+                --output none
+            fi
+            az containerapp update \
+              --name "${APP_NAME}" \
+              --resource-group "${AZURE_RESOURCE_GROUP}" \
+              --image "${FULL_IMAGE}" \
+              --set-env-vars "${ENV_ARGS[@]}" \
+              --output none
+          fi
+
+          APP_FQDN=$(app_query properties.configuration.ingress.fqdn)
+          echo "app_url=https://${APP_FQDN}" >> "$GITHUB_OUTPUT"
+
+          # Healthy = a revision running the new image, and the health path returns HTTP 200.
+          HEALTH_OK="false"
+          for i in $(seq 1 18); do
+            STATE=$(az containerapp revision list --name "${APP_NAME}" --resource-group "${AZURE_RESOURCE_GROUP}" \
+              --query "[?properties.template.containers[0].image=='${FULL_IMAGE}'] | [0].properties.runningState" \
+              -o tsv 2>/dev/null || echo "")
+            CODE=$(curl -s -m 20 -o /dev/null -w "%{http_code}" "https://${APP_FQDN}${HEALTH_PATH}" || echo "000")
+            echo "Health check ${i}/18: revision ${STATE:-starting}, HTTP ${CODE}"
+            if [ "${STATE}" = "Failed" ]; then
+              break
+            fi
+            case "${STATE}" in
+              Running*|"")
+                if [ "${CODE}" = "200" ]; then
+                  HEALTH_OK="true"
+                  break
+                fi
+                ;;
+            esac
+            sleep 10
+          done
+
+          if [ "${HEALTH_OK}" = "true" ]; then
+            echo "status=SUCCESS" >> "$GITHUB_OUTPUT"
+            echo "revision=$(app_query properties.latestRevisionName)" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Health check on ${HEALTH_PATH} did not return HTTP 200 for the new image."
+            if [ -n "${PREV_IMAGE}" ]; then
+              echo "Restoring the previous image ${PREV_IMAGE}"
+              set_image "${PREV_IMAGE}"
+              echo "status=ROLLED_BACK" >> "$GITHUB_OUTPUT"
+              echo "restored_revision=$(app_query properties.latestRevisionName)" >> "$GITHUB_OUTPUT"
+            else
+              echo "status=FAILED" >> "$GITHUB_OUTPUT"
+            fi
+            echo "revision=$(app_query properties.latestRevisionName)" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Sync deployment outcome to DeployFlow
+        if: ${{ always() && env.DEPLOYFLOW_API_URL != '' && env.DEPLOYFLOW_CALLBACK_TOKEN != '' }}
+        run: |
+          OUTCOME="${{ steps.deploy.outputs.status }}"
+          if [ -z "${OUTCOME}" ]; then OUTCOME="FAILED"; fi
+          HEALTH="unhealthy"
+          if [ "${OUTCOME}" = "SUCCESS" ]; then HEALTH="healthy"; fi
+          curl -fsS -X POST "${DEPLOYFLOW_API_URL}/api/v1/integrations/github-actions/events" \
+            -H "Authorization: Bearer ${DEPLOYFLOW_CALLBACK_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"eventId\":\"${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-deploy-final\",\"projectId\":\"${DEPLOYFLOW_PROJECT_ID}\",\"commitSha\":\"${GITHUB_SHA}\",\"branch\":\"${GITHUB_REF_NAME}\",\"workflowRunId\":${GITHUB_RUN_ID},\"workflowUrl\":\"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\",\"status\":\"${OUTCOME}\",\"deployment\":{\"imageRepository\":\"${{ steps.acr.outputs.image_repo }}\",\"imageTag\":\"${{ steps.acr.outputs.image_tag }}\",\"imageDigest\":\"${{ steps.acr.outputs.image_digest }}\",\"revision\":\"${{ steps.deploy.outputs.revision }}\",\"restoredRevision\":\"${{ steps.deploy.outputs.restored_revision }}\",\"applicationUrl\":\"${{ steps.deploy.outputs.app_url }}\",\"health\":\"${HEALTH}\"}}" || true
