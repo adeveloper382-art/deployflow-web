@@ -17,15 +17,15 @@ permissions:
   contents: read
 
 env:
-  DEPLOYFLOW_PROJECT_ID: '238e6808-2297-4965-b5dd-5f981e7db1b0'
+  DEPLOYFLOW_PROJECT_ID: '770f9cca-ffc1-4d5c-b41d-652c8f201175'
   DEPLOYFLOW_API_URL: ${{ secrets.DEPLOYFLOW_API_URL }}
   DEPLOYFLOW_CALLBACK_TOKEN: ${{ secrets.DEPLOYFLOW_CALLBACK_TOKEN }}
-  APP_NAME: 'df-deployflow-web-zlqe'
-  IMAGE_NAME: 'deployflow-web-zlqe'
+  APP_NAME: 'df-deployflow-web-bh9n'
+  IMAGE_NAME: 'deployflow-web-bh9n'
   AZURE_RESOURCE_GROUP: 'rg-deployflow-staging'
   AZURE_ACA_ENV: 'deployflow-aca-env'
   AZURE_ACR_NAME: 'deployflow26'
-  CONTAINER_PORT: '8080'
+  CONTAINER_PORT: '3000'
   HEALTH_PATH: '/health'
   ROOT_DIR: '.'
 
